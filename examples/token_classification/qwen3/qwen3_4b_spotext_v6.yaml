@@ -1,0 +1,54 @@
+# Token classification v6: commercial-humanizer pass with everyday-human counterweights,
+# initialized from the merged spotext-4b-v5m checkpoint with a fresh LoRA + L27+L36 doc auxiliary head (0.3x).
+# Global batch 64 = 16 per device x 4 GPUs x 1 accumulation step.
+# Launch: halo launch token_classification examples/token_classification/qwen3/qwen3_4b_spotext_v6.yaml -n 4
+
+# --- Model ---
+model_name_or_path: ./checkpoints/spotext-4b-v5m
+attn_implementation: sdpa   # rows are right-padded
+
+# --- Dataset ---
+dataset: ./data/ai-spans-v6-halo
+text_field: text
+spans_field: spans
+label_names: [human, ai, ai_assisted]
+
+# --- Windows ---
+window_tokens: 512
+repeat_window: true
+min_window_tokens: 16
+
+# --- Loss ---
+class_weights: [1.6, 1.0, 1.0]
+doc_aux_loss_weight: 0.3
+doc_aux_layer_idx: 26
+
+# --- Training ---
+per_device_train_batch_size: 16
+per_device_eval_batch_size: 32
+gradient_accumulation_steps: 1
+num_train_epochs: 2
+learning_rate: 3.5e-05
+lr_scheduler_type: cosine
+warmup_steps: 50
+max_grad_norm: 1.0
+gradient_checkpointing: false   # batch 16 at 1,024 tokens fits an H200 without recomputation
+bf16: true
+seed: 17
+
+# --- Output ---
+output_dir: ./checkpoints/spotext-4b-v6-halo
+eval_strategy: "no"
+save_strategy: "epoch"
+save_total_limit: 2
+save_only_model: true
+logging_steps: 25
+report_to: none
+
+# --- PEFT ---
+use_peft: true
+lora_task_type: TOKEN_CLS
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]

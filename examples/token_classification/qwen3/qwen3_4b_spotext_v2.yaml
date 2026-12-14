@@ -1,0 +1,52 @@
+# Token classification v2 — Qwen3-4B (continued from halo-tok-4b-m34-s17), per-token human / AI / AI-assisted
+# labels with 3x hard-negative oversampling (pre-2022 arXiv + wire news) and 50/50 replay mix.
+# Launch: halo launch token_classification examples/token_classification/qwen3/qwen3_4b_spotext_v2.yaml -n 1
+
+# --- Model ---
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+attn_implementation: sdpa   # rows are right-padded
+
+# --- Dataset ---
+dataset: data/ai-spans-v2
+text_field: text
+spans_field: spans
+label_names: [human, ai, ai_assisted]
+
+# --- Windows ---
+window_tokens: 512
+repeat_window: true
+min_window_tokens: 16
+
+# --- Loss ---
+class_weights: [1.5, 1.0, 1.0]
+
+# --- Training ---
+per_device_train_batch_size: 16
+per_device_eval_batch_size: 32
+gradient_accumulation_steps: 1
+max_steps: 1100
+learning_rate: 5.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 50
+max_grad_norm: 1.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+bf16: true
+seed: 17
+
+# --- Output ---
+output_dir: checkpoints/qwen3-4b-spotext-v2
+eval_strategy: "no"
+save_strategy: "no"
+save_only_model: true
+logging_steps: 25
+report_to: none
+
+# --- PEFT ---
+use_peft: true
+lora_task_type: TOKEN_CLS
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]

@@ -1,0 +1,55 @@
+# Token classification — Qwen3-4B-Instruct-2507, per-token human / AI / AI-assisted labels for sentence-level
+# detection of AI-generated and AI-edited writing.
+# Launch: halo launch token_classification <this config> --nproc 1
+#   or:   python scripts/training/token_classification.py <this config>
+
+# --- Model ---
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+attn_implementation: sdpa   # rows are right-padded
+
+# --- Dataset ---
+# A DatasetDict saved with save_to_disk (train and validation splits) or a .jsonl file. Each row: {"text": str, "spans": [[start, end, label], ...]}
+# with character offsets (end exclusive) and labels given as ids or names from label_names.
+dataset: data/ai-spans
+text_field: text
+spans_field: spans
+label_names: [human, ai, ai_assisted]
+
+# --- Windows ---
+window_tokens: 512        # each document is cut into consecutive 512-token windows
+repeat_window: true       # each window is fed twice; only the second copy is supervised (rows are 1,024 tokens)
+min_window_tokens: 16
+
+# --- Loss ---
+class_weights: [1.5, 1.0, 1.0]   # human errors weigh more: a false flag on real writing is the costliest mistake
+
+# --- Training ---
+per_device_train_batch_size: 16
+per_device_eval_batch_size: 32
+gradient_accumulation_steps: 1
+num_train_epochs: 1
+learning_rate: 1.0e-04
+lr_scheduler_type: linear
+warmup_steps: 50
+max_grad_norm: 1.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+bf16: true
+seed: 17
+
+# --- Output ---
+output_dir: checkpoints/tokcls-qwen3-4b-ai-spans
+eval_strategy: "no"
+save_strategy: "no"
+save_only_model: true
+logging_steps: 25
+report_to: none
+
+# --- PEFT ---
+use_peft: true
+lora_task_type: TOKEN_CLS   # PEFT trains and saves the token head with the adapters
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]

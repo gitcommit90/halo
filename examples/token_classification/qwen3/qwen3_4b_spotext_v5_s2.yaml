@@ -1,0 +1,56 @@
+# Token classification v5 Stage 2 — Human-anchored hard-negative pass (Smaug-style)
+# initialized from merged halo-tok-4b-v5-s1 with fresh LoRA + L27+L36 doc auxiliary head (0.3x).
+# Launch: halo launch token_classification examples/token_classification/qwen3/qwen3_4b_spotext_v5_s2.yaml -n 1
+
+# --- Model ---
+model_name_or_path: checkpoints/qwen3-4b-spotext-v5-s1-merged
+attn_implementation: sdpa   # rows are right-padded
+
+# --- Dataset ---
+dataset: data/ai-spans-v5-s2
+text_field: text
+spans_field: spans
+label_names: [human, ai, ai_assisted]
+
+# --- Windows ---
+window_tokens: 512
+repeat_window: true
+min_window_tokens: 16
+
+# --- Loss ---
+class_weights: [1.4, 1.0, 1.0]
+doc_aux_loss_weight: 0.3
+doc_aux_layer_idx: 26
+
+# --- Training ---
+per_device_train_batch_size: 16
+per_device_eval_batch_size: 32
+gradient_accumulation_steps: 1
+max_steps: 900
+learning_rate: 3.5e-05
+lr_scheduler_type: cosine
+warmup_steps: 50
+max_grad_norm: 1.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+bf16: true
+seed: 17
+
+# --- Output ---
+output_dir: checkpoints/qwen3-4b-spotext-v5-s2
+eval_strategy: "no"
+save_strategy: "steps"
+save_steps: 300
+save_total_limit: 2
+save_only_model: false
+logging_steps: 50
+report_to: none
+
+# --- PEFT ---
+use_peft: true
+lora_task_type: TOKEN_CLS
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
