@@ -106,7 +106,8 @@ partner:
 
 final_review: true
 
-trajectories: []
+trajectories:
+  - "https://huggingface.co/datasets/gitcommit90/spotext-halo-trajectories"
 
 builds_on:
   - "Qwen/Qwen3-4B-Instruct-2507 (base model, Apache-2.0)"
